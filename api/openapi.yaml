@@ -1,0 +1,361 @@
+openapi: 3.1.0
+info:
+  title: SettleIn AI API
+  version: 0.1.0
+  description: Initial contract for relocation planning, provider discovery and agent runs.
+servers:
+  - url: https://api.example.com/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /me:
+    get:
+      summary: Get authenticated user profile
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+    patch:
+      summary: Update authenticated user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_name: { type: [string, 'null'], maxLength: 120 }
+                timezone: { type: string }
+                locale: { type: string }
+      responses:
+        '200': { description: Updated profile }
+  /cities:
+    get:
+      summary: List enabled destination cities
+      parameters:
+        - in: query
+          name: enabled
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: City list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/City' }
+  /relocations:
+    get:
+      summary: List current user's relocation projects
+      responses:
+        '200': { description: Relocation list }
+    post:
+      summary: Create relocation project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RelocationCreate' }
+      responses:
+        '201':
+          description: Created relocation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Relocation' }
+  /relocations/{relocation_id}:
+    parameters:
+      - $ref: '#/components/parameters/RelocationId'
+    get:
+      summary: Get relocation project
+      responses:
+        '200': { description: Relocation details }
+        '404': { description: Not found }
+    patch:
+      summary: Update relocation project
+      parameters:
+        - in: header
+          name: If-Match
+          required: false
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RelocationPatch' }
+      responses:
+        '200': { description: Updated relocation }
+        '409': { description: Version conflict }
+  /relocations/{relocation_id}/agent-runs:
+    parameters:
+      - $ref: '#/components/parameters/RelocationId'
+    post:
+      summary: Start initial plan, user-message or replan workflow
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgentRunCreate' }
+      responses:
+        '202':
+          description: Agent run queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgentRunAccepted' }
+  /agent-runs/{agent_run_id}:
+    parameters:
+      - in: path
+        name: agent_run_id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      summary: Get agent run status and safe activity summary
+      responses:
+        '200': { description: Agent run status }
+        '404': { description: Not found }
+  /agent-runs/{agent_run_id}/resume:
+    parameters:
+      - in: path
+        name: agent_run_id
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      summary: Resume interrupted agent run with user input/decision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgentResume' }
+      responses:
+        '202': { description: Resume accepted }
+        '409': { description: Run not resumable }
+  /relocations/{relocation_id}/plan:
+    parameters:
+      - $ref: '#/components/parameters/RelocationId'
+    get:
+      summary: Get current relocation plan and tasks
+      responses:
+        '200': { description: Plan and tasks }
+  /relocations/{relocation_id}/providers/search:
+    parameters:
+      - $ref: '#/components/parameters/RelocationId'
+    post:
+      summary: Search supported local service providers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProviderSearch' }
+      responses:
+        '200':
+          description: Live provider search results with source and freshness metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProviderSearchResponse' }
+  /relocations/{relocation_id}/tasks:
+    parameters:
+      - $ref: '#/components/parameters/RelocationId'
+    get:
+      summary: List tasks for relocation
+      responses:
+        '200': { description: Task list }
+    post:
+      summary: Add a user-authored relocation task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskCreate' }
+      responses:
+        '201': { description: Task created }
+  /tasks/{task_id}:
+    parameters:
+      - in: path
+        name: task_id
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      summary: Update task status or editable fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskPatch' }
+      responses:
+        '200': { description: Task updated }
+  /approvals:
+    get:
+      summary: List current user's pending approvals
+      responses:
+        '200': { description: Approval list }
+  /approvals/{approval_id}/decision:
+    parameters:
+      - in: path
+        name: approval_id
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      summary: Approve or reject exact pending action payload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approve, reject] }
+                note: { type: [string, 'null'], maxLength: 500 }
+      responses:
+        '200': { description: Decision recorded }
+        '409': { description: Approval expired, payload changed or already decided }
+  /health/live:
+    get:
+      security: []
+      summary: Liveness probe
+      responses:
+        '200': { description: Process is alive }
+  /health/ready:
+    get:
+      security: []
+      summary: Readiness probe
+      responses:
+        '200': { description: Required dependencies are ready }
+        '503': { description: Not ready }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    RelocationId:
+      in: path
+      name: relocation_id
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    UserProfile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        display_name: { type: [string, 'null'] }
+        timezone: { type: string }
+        locale: { type: string }
+    City:
+      type: object
+      required: [id, slug, name, country_code, timezone]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        region: { type: [string, 'null'] }
+        country_code: { type: string, minLength: 2, maxLength: 2 }
+        timezone: { type: string }
+    RelocationCreate:
+      type: object
+      required: [destination_city_id, move_date]
+      properties:
+        origin_city_text: { type: [string, 'null'] }
+        destination_city_id: { type: string, format: uuid }
+        destination_locality_text: { type: [string, 'null'] }
+        move_date: { type: string, format: date }
+        accommodation_status: { type: string, enum: [secured, searching, temporary, other, unknown] }
+        household_type: { type: string, enum: [individual, couple, family, shared, other, unknown] }
+        employer_support: { type: string, enum: [none, partial, full, unknown] }
+        budget_band: { type: [string, 'null'] }
+        service_needs:
+          type: array
+          items: { type: string }
+    RelocationPatch:
+      type: object
+      properties:
+        destination_city_id: { type: string, format: uuid }
+        destination_locality_text: { type: [string, 'null'] }
+        move_date: { type: string, format: date }
+        accommodation_status: { type: string }
+        employer_support: { type: string }
+        profile: { type: object, additionalProperties: true }
+    Relocation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [draft, planning, active, completed, archived] }
+        move_date: { type: string, format: date }
+        plan_version: { type: integer }
+    AgentRunCreate:
+      type: object
+      required: [trigger_type]
+      properties:
+        trigger_type: { type: string, enum: [initial_plan, user_message, replan] }
+        message: { type: [string, 'null'], maxLength: 4000 }
+        allow_provider_discovery: { type: boolean, default: true }
+    AgentRunAccepted:
+      type: object
+      required: [agent_run_id, status, status_url]
+      properties:
+        agent_run_id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, running] }
+        thread_id: { type: string }
+        status_url: { type: string }
+    AgentResume:
+      type: object
+      required: [resume_type]
+      properties:
+        resume_type: { type: string, enum: [user_input, plan_decision, approval_decision] }
+        answers: { type: object, additionalProperties: true }
+        decision: { type: string, enum: [approve_draft, reject_draft, request_changes] }
+        approval_id: { type: string, format: uuid }
+    ProviderSearch:
+      type: object
+      required: [category]
+      properties:
+        category: { type: string }
+        near_locality: { type: [string, 'null'] }
+        radius_km: { type: number, minimum: 1, maximum: 30, default: 8 }
+        required_on: { type: [string, 'null'], format: date }
+        preferences: { type: object, additionalProperties: true }
+    ProviderSearchResponse:
+      type: object
+      required: [source, retrieved_at, items]
+      properties:
+        source: { type: string }
+        retrieved_at: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            required: [place_id, availability]
+            properties:
+              place_id: { type: string }
+              display_name: { type: [string, 'null'] }
+              address: { type: [string, 'null'] }
+              maps_uri: { type: [string, 'null'], format: uri }
+              availability: { type: string, enum: [not_verified, verified_by_provider, unavailable] }
+              attribution: { type: array, items: { type: object } }
+    TaskCreate:
+      type: object
+      required: [title, category]
+      properties:
+        title: { type: string, maxLength: 200 }
+        category: { type: string }
+        description: { type: [string, 'null'] }
+        due_at: { type: [string, 'null'], format: date-time }
+        priority: { type: string, enum: [low, normal, high, urgent] }
+    TaskPatch:
+      type: object
+      properties:
+        title: { type: string, maxLength: 200 }
+        description: { type: [string, 'null'] }
+        due_at: { type: [string, 'null'], format: date-time }
+        priority: { type: string, enum: [low, normal, high, urgent] }
+        status: { type: string, enum: [not_started, in_progress, waiting_provider, blocked, completed, skipped] }
