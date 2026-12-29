@@ -106,7 +106,7 @@ export default function HomePage() {
         <div className="section-heading">
           <div>
             <div className="eyebrow"><span /> YOUR RELOCATION WORKSPACE</div>
-            <h2>Let's make the move manageable.</h2>
+            <h2>Let&apos;s make the move manageable.</h2>
             <p>Start with a few details. Your AI planner will turn them into a practical first draft.</p>
           </div>
           <div className="window-label"><span>◷</span><div><strong>14 days before</strong><br />through 14 days after move-in</div></div>
@@ -123,8 +123,8 @@ export default function HomePage() {
             </div>
             <label className="full-field">Accommodation status
               <select value={accommodation} onChange={(e) => setAccommodation(e.target.value as RelocationIntake["accommodation_status"])}>
-                <option value="secured">I've secured a place</option><option value="temporary">I have temporary accommodation</option>
-                <option value="searching">I'm still looking</option><option value="unknown">Not sure yet</option>
+                <option value="secured">I&apos;ve secured a place</option><option value="temporary">I have temporary accommodation</option>
+                <option value="searching">I&apos;m still looking</option><option value="unknown">Not sure yet</option>
               </select>
             </label>
             <div className="section-rule" />
