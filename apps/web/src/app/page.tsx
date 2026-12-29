@@ -19,9 +19,9 @@ function prettyDate(value: string) {
 }
 
 export default function HomePage() {
-  const [origin, setOrigin] = useState("Ahmedabad");
-  const [city, setCity] = useState("Bengaluru");
-  const [locality, setLocality] = useState("Whitefield");
+  const [origin, setOrigin] = useState("");
+  const [city, setCity] = useState("");
+  const [locality, setLocality] = useState("");
   const [moveDate, setMoveDate] = useState("");
   const [accommodation, setAccommodation] = useState<RelocationIntake["accommodation_status"]>("secured");
   const [needs, setNeeds] = useState<ServiceCategory[]>(["internet", "home_cleaning", "utilities", "local_essentials"]);
