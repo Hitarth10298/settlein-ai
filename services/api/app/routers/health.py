@@ -1,4 +1,8 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.database import engine
 
 router = APIRouter(tags=["health"])
 
@@ -10,5 +14,12 @@ async def liveness() -> dict[str, str]:
 
 @router.get("/health/ready")
 async def readiness() -> dict[str, str]:
-    # Persistence and external-provider readiness checks are added with their adapters.
-    return {"status": "ready", "application": "settlein-api"}
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"status": "not_ready", "database": "unavailable"},
+        ) from exc
+    return {"status": "ready", "application": "settlein-api", "database": "connected"}
