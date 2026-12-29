@@ -7,12 +7,15 @@ from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+ENV_FILE = next(
+    (parent / ".env" for parent in Path(__file__).resolve().parents if (parent / ".env").is_file()),
+    None,
+)
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=REPOSITORY_ROOT / ".env",
+        env_file=ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
