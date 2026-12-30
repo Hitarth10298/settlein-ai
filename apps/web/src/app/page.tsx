@@ -84,10 +84,25 @@ export default function HomePage() {
     }
   }
 
-  function toggleTask(key: string) {
-    setCompleted((current) => current.includes(key)
-      ? current.filter((item) => item !== key)
-      : [...current, key]);
+  async function toggleTask(key: string) {
+    if (!plan) return;
+    const task = plan.tasks.find((item) => item.key === key);
+    if (!task) return;
+    const nextStatus = task.status === "completed" ? "not_started" : "completed";
+    try {
+      const savedTask = await updateTaskStatus(task.id, nextStatus);
+      setPlan((current) => current ? {
+        ...current,
+        tasks: current.tasks.map((item) => item.id === savedTask.id
+          ? { ...item, status: savedTask.status }
+          : item),
+      } : current);
+      setCompleted((current) => nextStatus === "completed"
+        ? [...current.filter((item) => item !== key), key]
+        : current.filter((item) => item !== key));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Task update failed. Please try again.");
+    }
   }
 
   return (
