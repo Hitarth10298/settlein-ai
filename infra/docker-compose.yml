@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: settlein
       POSTGRES_PASSWORD: settlein_dev_only
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - settlein_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -26,7 +26,7 @@ services:
       WEB_ORIGIN: http://localhost:3000
       DATABASE_URL: postgresql+psycopg://settlein:settlein_dev_only@db:5432/settlein
     ports:
-      - "8000:8000"
+      - "8001:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -41,7 +41,7 @@ services:
       context: ..
       dockerfile: infra/Dockerfile.web
       args:
-        NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8001
     ports:
       - "3000:3000"
     depends_on:
