@@ -1,0 +1,1 @@
+Alembic migration scripts for SettleIn AI. Run `alembic upgrade head` from the API service directory.
