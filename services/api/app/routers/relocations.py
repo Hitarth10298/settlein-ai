@@ -10,7 +10,10 @@ from sqlalchemy.orm import Session
 from app.agent.planner import generate_plan_preview
 from app.database import engine
 from app.models import AgentRun, RelocationProject, RelocationTask, TaskDependency
-from app.schemas import (\n    PersistedTaskResponse, RelocationCreateResponse, RelocationIntake,\n    RelocationListItem, RelocationListResponse, TaskStatusUpdate,\n)
+from app.schemas import (
+    PersistedTaskResponse, RelocationCreateResponse, RelocationIntake,
+    RelocationListItem, RelocationListResponse, TaskStatusUpdate,
+)
 
 router = APIRouter(tags=["relocations"])
 # Temporary single-user identity for the local MVP. Replace with verified JWT subject
