@@ -9,7 +9,8 @@ COPY services/api/pyproject.toml ./pyproject.toml
 COPY services/api/app ./app
 COPY services/api/alembic.ini ./alembic.ini
 COPY services/api/migrations ./migrations
-RUN pip install --no-cache-dir .
+RUN python -m pip install --no-cache-dir "sqlalchemy>=2.0,<3.0" "psycopg[binary]>=3.2,<4.0" "alembic>=1.14,<2.0" . \
+    && python -c "import sqlalchemy, psycopg, alembic; print('Database dependencies installed:', sqlalchemy.__version__)"
 
 EXPOSE 8000
 CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
