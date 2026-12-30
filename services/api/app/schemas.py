@@ -1,6 +1,6 @@
 """Validated API and agent contracts."""
 
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -138,3 +138,17 @@ class RelocationCreateResponse(PlanPreviewResponse):
 
 class TaskStatusUpdate(BaseModel):
     status: str = Field(pattern="^(not_started|in_progress|waiting_provider|blocked|completed|skipped)$")
+
+
+class RelocationListItem(BaseModel):
+    relocation_id: str
+    plan_title: str
+    destination: str
+    move_date: date
+    status: str
+    plan_version: int
+    created_at: datetime
+
+
+class RelocationListResponse(BaseModel):
+    items: list[RelocationListItem]
