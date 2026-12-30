@@ -123,3 +123,18 @@ class TemplateSelection(BaseModel):
     selected_template_keys: list[str] = Field(min_length=1, max_length=7)
     planning_summary: str = Field(min_length=10, max_length=400)
     additional_considerations: list[str] = Field(default_factory=list, max_length=5)
+
+
+class PersistedTaskResponse(PlannedTask):
+    id: str
+    status: str = "not_started"
+
+
+class RelocationCreateResponse(PlanPreviewResponse):
+    relocation_id: str
+    plan_version: int = 1
+    tasks: list[PersistedTaskResponse]
+
+
+class TaskStatusUpdate(BaseModel):
+    status: str = Field(pattern="^(not_started|in_progress|waiting_provider|blocked|completed|skipped)$")
