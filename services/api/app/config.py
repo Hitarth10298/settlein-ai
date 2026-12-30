@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     web_origin: str = "http://localhost:3000"
     openai_api_key: SecretStr | None = None
     openai_model: str = "gpt-4.1-mini"
-    database_url: str = "postgresql+psycopg://settlein:settlein_dev_only@localhost:5432/settlein"
+    database_url: str = "postgresql+psycopg://settlein:settlein_dev_only@localhost:5433/settlein"
 
     @property
     def is_development(self) -> bool:
