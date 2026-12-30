@@ -1,11 +1,6 @@
 export type ServiceCategory =
-  | "society_move_in"
-  | "internet"
-  | "home_cleaning"
-  | "utilities"
-  | "furniture_appliances"
-  | "local_essentials"
-  | "documents";
+  | "society_move_in" | "internet" | "home_cleaning" | "utilities"
+  | "furniture_appliances" | "local_essentials" | "documents";
 
 export type RelocationIntake = {
   origin_city?: string;
@@ -20,6 +15,7 @@ export type RelocationIntake = {
 };
 
 export type PlannedTask = {
+  id: string;
   key: string;
   category: ServiceCategory;
   title: string;
@@ -32,9 +28,12 @@ export type PlannedTask = {
   dependencies: string[];
   rationale: string;
   origin: string;
+  status: "not_started" | "in_progress" | "waiting_provider" | "blocked" | "completed" | "skipped";
 };
 
 export type PlanPreview = {
+  relocation_id: string;
+  plan_version: number;
   plan_title: string;
   summary: string;
   destination: string;
@@ -47,18 +46,38 @@ export type PlanPreview = {
   warnings: string[];
 };
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8001";
 
-export async function generatePlan(relocation: RelocationIntake): Promise<PlanPreview> {
-  const response = await fetch(`${API_BASE}/api/v1/agent/plan-preview`, {
+async function parseError(response: Response): Promise<Error> {
+  const payload = await response.json().catch(() => null) as { detail?: string } | null;
+  return new Error(payload?.detail ?? `Request failed (${response.status}).`);
+}
+
+export async function createRelocation(relocation: RelocationIntake): Promise<PlanPreview> {
+  const response = await fetch(`${API_BASE}/api/v1/relocations`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ relocation }),
+    body: JSON.stringify(relocation),
   });
+  if (!response.ok) throw await parseError(response);
+  return await response.json() as PlanPreview;
+}
 
-  if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as { detail?: string } | null;
-    throw new Error(payload?.detail ?? `Plan generation failed (${response.status}).`);
-  }
-  return (await response.json()) as PlanPreview;
+export async function getRelocation(id: string): Promise<PlanPreview> {
+  const response = await fetch(`${API_BASE}/api/v1/relocations/${id}`);
+  if (!response.ok) throw await parseError(response);
+  return await response.json() as PlanPreview;
+}
+
+export async function updateTaskStatus(
+  id: string,
+  status: PlannedTask["status"],
+): Promise<PlannedTask> {
+  const response = await fetch(`${API_BASE}/api/v1/tasks/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  if (!response.ok) throw await parseError(response);
+  return await response.json() as PlannedTask;
 }
