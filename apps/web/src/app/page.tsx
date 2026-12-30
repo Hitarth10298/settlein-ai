@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import { generatePlan, type PlanPreview, type RelocationIntake, type ServiceCategory } from "@/lib/api";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { createRelocation, getRelocation, updateTaskStatus, type PlanPreview, type RelocationIntake, type ServiceCategory } from "@/lib/api";
 
 const services: { value: ServiceCategory; label: string; icon: string }[] = [
   { value: "internet", label: "Internet connection", icon: "⌁" },
@@ -29,7 +29,7 @@ export default function HomePage() {
   const [plan, setPlan] = useState<PlanPreview | null>(null);
   const [completed, setCompleted] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);\n  const [restoring, setRestoring] = useState(true);\n\n  useEffect(() => {\n    const savedId = window.localStorage.getItem("settlein:last-relocation-id");\n    if (!savedId) { setRestoring(false); return; }\n    getRelocation(savedId)\n      .then((savedPlan) => {\n        setPlan(savedPlan);\n        setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));\n      })\n      .catch(() => window.localStorage.removeItem("settlein:last-relocation-id"))\n      .finally(() => setRestoring(false));\n  }, []);
 
   const progress = useMemo(
     () => plan?.tasks.length ? Math.round(completed.length / plan.tasks.length * 100) : 0,
@@ -60,7 +60,7 @@ export default function HomePage() {
       request_text: notes || undefined,
     };
     try {
-      setPlan(await generatePlan(payload));
+      const savedPlan = await createRelocation(payload);\n      setPlan(savedPlan);\n      setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));\n      window.localStorage.setItem("settlein:last-relocation-id", savedPlan.relocation_id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "We couldn't create your plan. Please try again.");
     } finally {
