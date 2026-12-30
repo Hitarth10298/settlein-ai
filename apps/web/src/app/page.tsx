@@ -29,7 +29,20 @@ export default function HomePage() {
   const [plan, setPlan] = useState<PlanPreview | null>(null);
   const [completed, setCompleted] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);\n  const [restoring, setRestoring] = useState(true);\n\n  useEffect(() => {\n    const savedId = window.localStorage.getItem("settlein:last-relocation-id");\n    if (!savedId) { setRestoring(false); return; }\n    getRelocation(savedId)\n      .then((savedPlan) => {\n        setPlan(savedPlan);\n        setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));\n      })\n      .catch(() => window.localStorage.removeItem("settlein:last-relocation-id"))\n      .finally(() => setRestoring(false));\n  }, []);
+  const [error, setError] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(true);
+
+  useEffect(() => {
+    const savedId = window.localStorage.getItem("settlein:last-relocation-id");
+    if (!savedId) { setRestoring(false); return; }
+    getRelocation(savedId)
+      .then((savedPlan) => {
+        setPlan(savedPlan);
+        setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));
+      })
+      .catch(() => window.localStorage.removeItem("settlein:last-relocation-id"))
+      .finally(() => setRestoring(false));
+  }, []);
 
   const progress = useMemo(
     () => plan?.tasks.length ? Math.round(completed.length / plan.tasks.length * 100) : 0,
@@ -60,7 +73,10 @@ export default function HomePage() {
       request_text: notes || undefined,
     };
     try {
-      const savedPlan = await createRelocation(payload);\n      setPlan(savedPlan);\n      setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));\n      window.localStorage.setItem("settlein:last-relocation-id", savedPlan.relocation_id);
+      const savedPlan = await createRelocation(payload);
+      setPlan(savedPlan);
+      setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));
+      window.localStorage.setItem("settlein:last-relocation-id", savedPlan.relocation_id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "We couldn't create your plan. Please try again.");
     } finally {
@@ -142,7 +158,7 @@ export default function HomePage() {
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={4000} placeholder="For example: I work from home, need internet before I arrive, and would prefer rental furniture." />
             </label>
             {error && <div className="error-box" role="alert">{error}</div>}
-            <button className="primary-button" disabled={loading || !moveDate || !city.trim() || !locality.trim()} type="submit">
+            <button className="primary-button" disabled={restoring || loading || !moveDate || !city.trim() || !locality.trim()} type="submit">
               {loading ? <><span className="spinner" /> Building your plan…</> : <>Create my relocation plan <span>→</span></>}
             </button>
             <p className="privacy-note">♢ Your plan is a draft. Nothing is booked or contacted without your approval.</p>
