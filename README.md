@@ -74,7 +74,7 @@ pip install -e '.[dev]'
 pytest
 ```
 
-The project includes planner and API tests. The complete pytest suite and Next.js production build must be run in an environment where dependencies can be installed before considering this increment fully verified.
+Run the available pytest suite and the Next.js production build after installing dependencies. Persistence changes should also be exercised against a clean PostgreSQL database.
 
 ## Agentic AI and MCP approach
 
@@ -85,10 +85,8 @@ MCP is deliberately deferred. Direct typed Python tools are simpler for the curr
 ## Not implemented yet
 
 - Authentication and user/project ownership enforcement.
-- PostgreSQL persistence and Alembic migrations.
 - Durable LangGraph Postgres checkpointer and interrupt/resume.
 - Live Places/Routes provider discovery.
-- Server-side task progress and audit persistence.
 - Approval records and external action integrations.
 - MCP tool server, subject to the decision gate above.
 - Production deployment and end-to-end verification.
@@ -110,3 +108,18 @@ MCP is deliberately deferred. Direct typed Python tools are simpler for the curr
 - External actions require explicit user approval.
 - Sensitive identity documents are out of scope for the MVP.
 - Secrets must remain in environment variables and deployment secret stores.
+
+
+## Persistent relocation workflow
+
+The API now stores generated relocation plans, task records, task dependencies and agent-run summaries in PostgreSQL. Alembic migrations run automatically when the Docker API container starts. The browser remembers the most recently opened relocation ID and reloads the saved plan; task completion changes are written back to PostgreSQL.
+
+For Docker Compose, the database is exposed on host port **5433**, the API on **8001**, and the web app on **3000**. The API connects to PostgreSQL internally through `db:5432`.
+
+```bash
+docker compose -f infra/docker-compose.yml up --build
+```
+
+Check `http://localhost:8001/health/ready` and `http://localhost:8001/api/v1/docs`.
+
+**Development-only identity:** this increment uses one seeded local user so the single-user prototype can exercise ownership-scoped queries. It is not authentication. Do not expose the API to multiple users or production traffic until JWT/OIDC authentication replaces the local identity.
