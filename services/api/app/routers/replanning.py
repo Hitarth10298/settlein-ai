@@ -79,7 +79,7 @@ async def preview_replan(relocation_id: UUID, payload: ReplanRequest):
     ]
     preserved = [
         task.key for task in candidate.tasks
-        if task.key in current_by_key and current_by_key[task.key].status in {"completed", "in_progress", "waiting_provider", "blocked"}
+        if task.key in current_by_key and current_by_key[task.key].status in {"completed", "skipped", "in_progress", "waiting_provider", "blocked"}
     ]
     added = [task.key for task in candidate.tasks if task.key not in current_by_key]
     removed = [
