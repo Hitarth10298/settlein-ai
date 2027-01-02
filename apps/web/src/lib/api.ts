@@ -57,6 +57,22 @@ export type RelocationListItem = {
 };
 
 export type RelocationListResponse = { items: RelocationListItem[] };
+export type ReplanRequest = { move_date: string; expected_plan_version: number };
+export type ReplanPreview = {
+  relocation_id: string;
+  current_plan_version: number;
+  old_move_date: string;
+  new_move_date: string;
+  proposed_plan: PlanPreview;
+  changes: {
+    preserved_progress: string[];
+    completed_tasks_retained: string[];
+    new_tasks: string[];
+    removed_tasks: string[];
+    rescheduled_tasks: { task_key: string; old_due_date: string; new_due_date: string }[];
+  };
+  requires_confirmation: boolean;
+};
 export type NextActionResponse = {
   recommended_task: PlannedTask | null;
   explanation: string;
@@ -112,4 +128,20 @@ export async function getNextAction(relocationId: string): Promise<NextActionRes
   const response = await fetch(`${API_BASE}/api/v1/relocations/${relocationId}/next-action`);
   if (!response.ok) throw await parseError(response);
   return await response.json() as NextActionResponse;
+}
+
+export async function previewReplan(id: string, request: ReplanRequest): Promise<ReplanPreview> {
+  const response = await fetch(`${API_BASE}/api/v1/relocations/${id}/replan/preview`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
+  });
+  if (!response.ok) throw await parseError(response);
+  return await response.json() as ReplanPreview;
+}
+
+export async function applyReplan(id: string, request: ReplanRequest): Promise<{ plan: PlanPreview; message: string }> {
+  const response = await fetch(`${API_BASE}/api/v1/relocations/${id}/replan/apply`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
+  });
+  if (!response.ok) throw await parseError(response);
+  return await response.json() as { plan: PlanPreview; message: string };
 }
