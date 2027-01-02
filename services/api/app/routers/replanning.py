@@ -3,7 +3,7 @@ from datetime import date, timedelta, datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,14 @@ router = APIRouter(tags=["replanning"])
 class ReplanRequest(BaseModel):
     move_date: date
     expected_plan_version: int = Field(ge=1)
+
+    @field_validator("move_date")
+    @classmethod
+    def move_date_must_be_reasonable(cls, value: date) -> date:
+        today = date.today()
+        if value < today - timedelta(days=30) or value > today + timedelta(days=365):
+            raise ValueError("New move date must be within the next 12 months (or no more than 30 days in the past).")
+        return value
 
 
 def _project_and_intake(session: Session, relocation_id: UUID):
@@ -62,12 +70,12 @@ async def preview_replan(relocation_id: UUID, payload: ReplanRequest):
 
     if payload.move_date == old_date:
         raise HTTPException(status_code=422, detail="Choose a different move-in date.")
-    candidate = await generate_plan_preview(_build_candidate(intake, payload.move_date))
+    candidate = await generate_plan_preview(_build_candidate(intake, payload.move_date), allow_llm=False)
     current_by_key = {task.task_key: task for task in current_tasks}
     proposed_keys = {task.key for task in candidate.tasks}
     completed_kept = [
         task.task_key for task in current_tasks
-        if task.status == "completed" and task.task_key not in proposed_keys
+        if task.status in {"completed", "skipped"} and task.task_key not in proposed_keys
     ]
     preserved = [
         task.key for task in candidate.tasks
