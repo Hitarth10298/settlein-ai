@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { createRelocation, getRelocation, listRelocations, updateTaskStatus, type PlanPreview, type RelocationIntake, type RelocationListItem, type ServiceCategory } from "@/lib/api";
+import { createRelocation, getNextAction, getRelocation, listRelocations, updateTaskStatus, type NextActionResponse, type PlanPreview, type RelocationIntake, type RelocationListItem, type ServiceCategory } from "@/lib/api";
 
 const services: { value: ServiceCategory; label: string; icon: string }[] = [
   { value: "internet", label: "Internet connection", icon: "⌁" },
@@ -35,6 +35,9 @@ export default function HomePage() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
+  const [nextAction, setNextAction] = useState<NextActionResponse | null>(null);
+  const [nextActionLoading, setNextActionLoading] = useState(false);
+  const [nextActionError, setNextActionError] = useState<string | null>(null);
 
   async function refreshHistory() {
     setHistoryLoading(true);
@@ -48,6 +51,18 @@ export default function HomePage() {
     }
   }
 
+  async function refreshNextAction(id: string) {
+    setNextActionLoading(true);
+    setNextActionError(null);
+    try {
+      setNextAction(await getNextAction(id));
+    } catch (err) {
+      setNextActionError(err instanceof Error ? err.message : "Could not generate the next-step recommendation.");
+    } finally {
+      setNextActionLoading(false);
+    }
+  }
+
   async function openSavedPlan(id: string) {
     setOpeningId(id);
     setError(null);
@@ -55,6 +70,7 @@ export default function HomePage() {
       const savedPlan = await getRelocation(id);
       setPlan(savedPlan);
       setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));
+      void refreshNextAction(id);
       window.localStorage.setItem("settlein:last-relocation-id", id);
       window.setTimeout(() => {
         document.getElementById("plan-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -77,6 +93,7 @@ export default function HomePage() {
       .then((savedPlan) => {
         setPlan(savedPlan);
         setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));
+        void refreshNextAction(savedId);
       })
       .catch(() => window.localStorage.removeItem("settlein:last-relocation-id"))
       .finally(() => setRestoring(false));
@@ -114,6 +131,7 @@ export default function HomePage() {
       const savedPlan = await createRelocation(payload);
       setPlan(savedPlan);
       setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));
+      void refreshNextAction(savedPlan.relocation_id);
       window.localStorage.setItem("settlein:last-relocation-id", savedPlan.relocation_id);
       void refreshHistory();
     } catch (err) {
@@ -140,6 +158,7 @@ export default function HomePage() {
         ? [...current.filter((item) => item !== key), key]
         : current.filter((item) => item !== key));
       void refreshHistory();
+      void refreshNextAction(plan.relocation_id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Task update failed. Please try again.");
     }
@@ -258,6 +277,14 @@ export default function HomePage() {
             </div>
             <div className="meta-row"><span>⌖ {plan.destination}</span><span>Move-in {prettyDate(plan.move_date)}</span><span>{prettyDate(plan.planning_start_date)} — {prettyDate(plan.planning_end_date)}</span><span className={plan.llm_enhanced ? "ai-pill live" : "ai-pill"}>{plan.llm_enhanced ? "AI-assisted selection" : "Curated planning mode"}</span></div>
             <div className="progress-card"><div><strong>Your plan progress</strong><span>{completed.length} of {plan.tasks.length} tasks completed</span></div><div className="progress-track"><span style={{ width: `${progress}%` }} /></div></div>
+            <section className="next-action-card" aria-live="polite">
+              <div className="next-action-top"><span className="next-action-icon">✳</span><div><div className="eyebrow"><span /> YOUR NEXT BEST ACTION</div><h3>{nextActionLoading ? "Reviewing your relocation…" : nextAction?.recommended_task?.title ?? "You're all caught up"}</h3></div></div>
+              {nextActionError ? <div className="error-box" role="alert">{nextActionError}</div> :
+                <p>{nextActionLoading ? "Checking priorities, due dates and task dependencies." : nextAction?.explanation ?? "Your next-step recommendation will appear here."}</p>}
+              {nextAction?.recommended_task && <div className="next-action-meta"><span>{nextAction.recommended_task.priority} priority</span><span>Target: {prettyDate(nextAction.recommended_task.due_date)}</span><span>{nextAction.recommended_task.estimated_duration_minutes} min</span></div>}
+              {nextAction?.blocked_tasks?.length ? <details className="blocked-details"><summary>{nextAction.blocked_tasks.length} task(s) waiting on dependencies</summary>{nextAction.blocked_tasks.map((item) => <p key={item.task_key}><strong>{item.title}</strong> — waiting for {item.blocked_by.join(", ").replaceAll("_", " ")}</p>)}</details> : null}
+              <div className="next-action-footer">Recommendation only · No task status or external action is changed automatically.</div>
+            </section>
             <div className="task-list">
               {plan.tasks.map((task, index) => {
                 const done = completed.includes(task.key);
