@@ -220,6 +220,11 @@ async def get_task_guidance(relocation_id: UUID, task_id: UUID) -> dict:
             "description": task.description, "priority": task.priority,
             "requirement_level": task.requirement_level, "due_date": task.due_date.isoformat(),
             "rationale": task.rationale, "status": task.status,
+            "destination_locality": project.destination_locality_text,
+            "destination_city": project.destination_city,
+            "move_date": project.move_date.isoformat(),
+            "accommodation_status": project.accommodation_status,
+            "household_type": project.household_type,
         }
 
     guidance = await generate_task_guidance(task_data, unmet)
