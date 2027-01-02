@@ -32,7 +32,6 @@ async def understand_context(state: RelocationPlanState) -> dict[str, Any]:
     intake = RelocationIntake.model_validate(state["intake"])
     return {
         "intake": intake.model_dump(mode="json"),
-        "allow_llm": allow_llm,
         "agent_trace": _trace(
             state, "understand_context",
             f"Validated destination, locality, move date and {len(intake.service_needs)} selected needs.",
@@ -238,6 +237,7 @@ _planning_graph = build_planning_graph()
 async def generate_plan_preview(intake: RelocationIntake, allow_llm: bool = True) -> PlanPreviewResponse:
     result = await _planning_graph.ainvoke({
         "intake": intake.model_dump(mode="json"),
+        "allow_llm": allow_llm,
         "selected_template_keys": [],
         "planning_summary": "",
         "additional_considerations": [],
