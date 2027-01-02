@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { createRelocation, getRelocation, updateTaskStatus, type PlanPreview, type RelocationIntake, type ServiceCategory } from "@/lib/api";
+import { createRelocation, getRelocation, listRelocations, updateTaskStatus, type PlanPreview, type RelocationIntake, type RelocationListItem, type ServiceCategory } from "@/lib/api";
 
 const services: { value: ServiceCategory; label: string; icon: string }[] = [
   { value: "internet", label: "Internet connection", icon: "⌁" },
@@ -31,6 +31,38 @@ export default function HomePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(true);
+  const [history, setHistory] = useState<RelocationListItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+
+  async function refreshHistory() {
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      setHistory(await listRelocations());
+    } catch (err) {
+      setHistoryError(err instanceof Error ? err.message : "Could not load saved plans.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  async function openSavedPlan(id: string) {
+    setOpeningId(id);
+    setError(null);
+    try {
+      const savedPlan = await getRelocation(id);
+      setPlan(savedPlan);
+      setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));
+      window.localStorage.setItem("settlein:last-relocation-id", id);
+      document.getElementById("planner")?.scrollIntoView({ behavior: "smooth" });
+    } catch (err) {
+      setHistoryError(err instanceof Error ? err.message : "Could not open this plan.");
+    } finally {
+      setOpeningId(null);
+    }
+  }
 
   useEffect(() => {
     const savedId = window.localStorage.getItem("settlein:last-relocation-id");
@@ -76,7 +108,7 @@ export default function HomePage() {
       const savedPlan = await createRelocation(payload);
       setPlan(savedPlan);
       setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));
-      window.localStorage.setItem("settlein:last-relocation-id", savedPlan.relocation_id);
+      window.localStorage.setItem("settlein:last-relocation-id", savedPlan.relocation_id);\n      void refreshHistory();
     } catch (err) {
       setError(err instanceof Error ? err.message : "We couldn't create your plan. Please try again.");
     } finally {
@@ -110,7 +142,7 @@ export default function HomePage() {
       <header className="topbar">
         <a className="brand" href="#top"><span className="brand-symbol">s</span><span>settlein<span className="brand-accent">.ai</span></span></a>
         <div className="topbar-center"><span className="live-dot" /> Your move, thoughtfully organized</div>
-        <a className="topbar-link" href="#planner">Create your plan <span>↗</span></a>
+        <nav className="topbar-actions"><a className="topbar-link" href="#history">My plans</a><a className="topbar-link" href="#planner">Create your plan <span>↗</span></a></nav>
       </header>
 
       <section className="hero" id="top">
@@ -189,6 +221,26 @@ export default function HomePage() {
             <div className="trust-foot">BUILT AROUND YOUR MOVE, NOT A GENERIC CHECKLIST</div>
           </aside>
         </div>
+
+        <section className="history-section" id="history">
+          <div className="history-heading">
+            <div><div className="eyebrow"><span /> YOUR SAVED WORK</div><h2>Your relocation plans</h2><p>Pick up where you left off. Your saved tasks and progress stay in sync.</p></div>
+            <button type="button" className="secondary-button" onClick={() => void refreshHistory()} disabled={historyLoading}>{historyLoading ? "Refreshing…" : "↻ Refresh"}</button>
+          </div>
+          {historyError && <div className="error-box" role="alert">{historyError}</div>}
+          {historyLoading && history.length === 0 ? <p className="history-empty">Loading your saved plans…</p> :
+            history.length === 0 ? <div className="history-empty">No saved plans yet. Create your first relocation plan above.</div> :
+            <div className="history-grid">
+              {history.map((item) => <article className="history-card" key={item.relocation_id}>
+                <div className="history-card-top"><span className={`history-status ${item.status}`}>{item.status.replaceAll("_", " ")}</span><span className="history-version">Plan v{item.plan_version}</span></div>
+                <h3>{item.plan_title}</h3><p className="history-destination">⌖ {item.destination}</p>
+                <div className="history-date">Move-in {prettyDate(item.move_date)}</div>
+                <button type="button" className="history-open" onClick={() => void openSavedPlan(item.relocation_id)} disabled={openingId !== null}>
+                  {openingId === item.relocation_id ? "Opening…" : "Open plan →"}
+                </button>
+              </article>)}
+            </div>}
+        </section>
 
         {plan && (
           <section className="results" aria-live="polite">
