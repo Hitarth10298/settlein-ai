@@ -122,7 +122,7 @@ async def apply_replan(relocation_id: UUID, payload: ReplanRequest):
 
     if payload.move_date == old_date:
         raise HTTPException(status_code=422, detail="Choose a different move-in date.")
-    candidate = await generate_plan_preview(_build_candidate(intake, payload.move_date))
+    candidate = await generate_plan_preview(_build_candidate(intake, payload.move_date), allow_llm=False)
     candidate_by_key = {task.key: task for task in candidate.tasks}
 
     try:
@@ -157,6 +157,11 @@ async def apply_replan(relocation_id: UUID, payload: ReplanRequest):
                 planned = candidate_by_key.get(key)
                 previous = existing_by_key.get(key)
                 if planned is None and previous is not None:
+                    previous.sort_order = index
+                    task_rows[key] = previous
+                    continue
+                if previous is not None and previous.status in {"completed", "skipped"}:
+                    # Preserve historical task details and target date for work already closed.
                     previous.sort_order = index
                     task_rows[key] = previous
                     continue
