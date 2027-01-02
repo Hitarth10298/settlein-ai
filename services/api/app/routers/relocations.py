@@ -186,6 +186,52 @@ async def get_next_action(relocation_id: UUID) -> dict:
     return await recommend_next_action(plan["tasks"])
 
 
+@router.get("/relocations/{relocation_id}/tasks/{task_id}/guidance")
+async def get_task_guidance(relocation_id: UUID, task_id: UUID) -> dict:
+    """Generate grounded, non-executing guidance for one task in the user's plan."""
+    from app.agent.task_guidance import generate_task_guidance
+
+    with Session(engine) as session:
+        project = session.scalar(select(RelocationProject).where(
+            RelocationProject.id == relocation_id, RelocationProject.user_id == LOCAL_USER_ID,
+        ))
+        if project is None:
+            raise HTTPException(status_code=404, detail="Relocation not found.")
+        task = session.scalar(select(RelocationTask).where(
+            RelocationTask.id == task_id, RelocationTask.relocation_id == relocation_id,
+        ))
+        if task is None:
+            raise HTTPException(status_code=404, detail="Task not found in this relocation.")
+        all_tasks = list(session.scalars(select(RelocationTask).where(
+            RelocationTask.relocation_id == relocation_id,
+        )))
+        task_by_id = {item.id: item for item in all_tasks}
+        edges = list(session.scalars(select(TaskDependency).where(
+            TaskDependency.relocation_id == relocation_id,
+        )))
+        unmet = []
+        for edge in edges:
+            if edge.task_id == task.id:
+                prerequisite = task_by_id.get(edge.depends_on_task_id)
+                if prerequisite and prerequisite.status not in {"completed", "skipped"}:
+                    unmet.append(prerequisite.title)
+        task_data = {
+            "key": task.task_key, "category": task.category, "title": task.title,
+            "description": task.description, "priority": task.priority,
+            "requirement_level": task.requirement_level, "due_date": task.due_date.isoformat(),
+            "rationale": task.rationale, "status": task.status,
+        }
+
+    guidance = await generate_task_guidance(task_data, unmet)
+    return {
+        "relocation_id": str(relocation_id),
+        "task_id": str(task_id),
+        "task_title": task_data["title"],
+        "blocked_by": unmet,
+        **guidance,
+    }
+
+
 @router.patch("/tasks/{task_id}", response_model=PersistedTaskResponse)
 def update_task_status(task_id: UUID, payload: TaskStatusUpdate) -> PersistedTaskResponse:
     with Session(engine) as session:
