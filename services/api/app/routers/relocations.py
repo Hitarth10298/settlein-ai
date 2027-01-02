@@ -116,6 +116,49 @@ async def create_relocation(payload: RelocationIntake) -> RelocationCreateRespon
         raise HTTPException(status_code=503, detail="Could not save the relocation plan. Please retry.") from exc
 
 
+@router.get("/relocations", response_model=RelocationListResponse)
+def list_relocations() -> RelocationListResponse:
+    """Return the current user's saved relocation plans, newest first."""
+    with Session(engine) as session:
+        projects = list(session.scalars(
+            select(RelocationProject)
+            .where(RelocationProject.user_id == LOCAL_USER_ID)
+            .order_by(RelocationProject.created_at.desc())
+            .limit(100)
+        ))
+        if not projects:
+            return RelocationListResponse(items=[])
+
+        project_ids = [project.id for project in projects]
+        task_rows = session.execute(
+            select(RelocationTask.relocation_id, RelocationTask.status)
+            .where(RelocationTask.relocation_id.in_(project_ids))
+        ).all()
+        statuses_by_project: dict[UUID, list[str]] = {}
+        for relocation_id, task_status in task_rows:
+            statuses_by_project.setdefault(relocation_id, []).append(task_status)
+
+        items = []
+        for project in projects:
+            task_statuses = statuses_by_project.get(project.id, [])
+            if task_statuses and all(value in {"completed", "skipped"} for value in task_statuses):
+                progress_status = "completed"
+            elif any(value != "not_started" for value in task_statuses):
+                progress_status = "in_progress"
+            else:
+                progress_status = "not_started"
+            items.append(RelocationListItem(
+                relocation_id=str(project.id),
+                plan_title=project.plan_title,
+                destination=f"{project.destination_locality_text}, {project.destination_city}",
+                move_date=project.move_date,
+                status=progress_status,
+                plan_version=project.plan_version,
+                created_at=project.created_at,
+            ))
+        return RelocationListResponse(items=items)
+
+
 @router.get("/relocations/{relocation_id}", response_model=RelocationCreateResponse)
 def get_relocation(relocation_id: UUID) -> RelocationCreateResponse:
     with Session(engine) as session:
