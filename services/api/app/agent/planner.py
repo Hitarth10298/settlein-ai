@@ -32,6 +32,7 @@ async def understand_context(state: RelocationPlanState) -> dict[str, Any]:
     intake = RelocationIntake.model_validate(state["intake"])
     return {
         "intake": intake.model_dump(mode="json"),
+        "allow_llm": allow_llm,
         "agent_trace": _trace(
             state, "understand_context",
             f"Validated destination, locality, move date and {len(intake.service_needs)} selected needs.",
@@ -53,7 +54,7 @@ async def select_templates(state: RelocationPlanState) -> dict[str, Any]:
     considerations: list[str] = []
 
     api_key = settings.openai_api_key
-    if api_key and api_key.get_secret_value().strip():
+    if state.get("allow_llm", True) and api_key and api_key.get_secret_value().strip():
         try:
             from langchain_core.messages import HumanMessage, SystemMessage
             from langchain_openai import ChatOpenAI
@@ -234,7 +235,7 @@ def build_planning_graph():
 _planning_graph = build_planning_graph()
 
 
-async def generate_plan_preview(intake: RelocationIntake) -> PlanPreviewResponse:
+async def generate_plan_preview(intake: RelocationIntake, allow_llm: bool = True) -> PlanPreviewResponse:
     result = await _planning_graph.ainvoke({
         "intake": intake.model_dump(mode="json"),
         "selected_template_keys": [],
