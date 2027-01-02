@@ -57,6 +57,13 @@ export type RelocationListItem = {
 };
 
 export type RelocationListResponse = { items: RelocationListItem[] };
+export type NextActionResponse = {
+  recommended_task: PlannedTask | null;
+  explanation: string;
+  blocked_tasks: { task_key: string; title: string; blocked_by: string[] }[];
+  agent_trace: { step: string; status: string; detail: string }[];
+};
+
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8001";
 
@@ -99,4 +106,10 @@ export async function updateTaskStatus(
   });
   if (!response.ok) throw await parseError(response);
   return await response.json() as PlannedTask;
+}
+
+export async function getNextAction(relocationId: string): Promise<NextActionResponse> {
+  const response = await fetch(`${API_BASE}/api/v1/relocations/${relocationId}/next-action`);
+  if (!response.ok) throw await parseError(response);
+  return await response.json() as NextActionResponse;
 }
