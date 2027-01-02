@@ -12,6 +12,8 @@ from app.database import engine
 from app.models import AgentRun, RelocationProject, RelocationTask, TaskDependency
 from app.schemas import RelocationIntake
 
+LOCAL_USER_ID = UUID("00000000-0000-0000-0000-000000000001")
+
 router = APIRouter(tags=["replanning"])
 
 
@@ -22,7 +24,8 @@ class ReplanRequest(BaseModel):
 
 def _project_and_intake(session: Session, relocation_id: UUID):
     project = session.scalar(select(RelocationProject).where(
-        RelocationProject.id == relocation_id
+        RelocationProject.id == relocation_id,
+        RelocationProject.user_id == LOCAL_USER_ID,
     ))
     if project is None:
         raise HTTPException(status_code=404, detail="Relocation not found.")
@@ -117,7 +120,8 @@ async def apply_replan(relocation_id: UUID, payload: ReplanRequest):
     try:
         with Session(engine) as session, session.begin():
             project = session.scalar(select(RelocationProject).where(
-                RelocationProject.id == relocation_id
+                RelocationProject.id == relocation_id,
+                RelocationProject.user_id == LOCAL_USER_ID,
             ).with_for_update())
             if project is None:
                 raise HTTPException(status_code=404, detail="Relocation not found.")
@@ -130,7 +134,7 @@ async def apply_replan(relocation_id: UUID, payload: ReplanRequest):
             existing_by_key = {task.task_key: task for task in existing}
             kept_keys = set(candidate_by_key)
             # Completed work is historical truth: retain it even if a revised template no longer includes it.
-            kept_keys.update(task.task_key for task in existing if task.status == "completed")
+            kept_keys.update(task.task_key for task in existing if task.status in {"completed", "skipped"})
 
             session.execute(delete(TaskDependency).where(TaskDependency.relocation_id == relocation_id))
             for task in existing:
@@ -139,7 +143,7 @@ async def apply_replan(relocation_id: UUID, payload: ReplanRequest):
             session.flush()
 
             ordered_keys = [task.key for task in candidate.tasks]
-            ordered_keys += [task.task_key for task in existing if task.status == "completed" and task.task_key not in candidate_by_key]
+            ordered_keys += [task.task_key for task in existing if task.status in {"completed", "skipped"} and task.task_key not in candidate_by_key]
             task_rows = {}
             for index, key in enumerate(ordered_keys):
                 planned = candidate_by_key.get(key)
