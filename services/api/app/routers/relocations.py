@@ -170,6 +170,22 @@ def get_relocation(relocation_id: UUID) -> RelocationCreateResponse:
         return RelocationCreateResponse.model_validate(_load_plan(session, project))
 
 
+@router.get("/relocations/{relocation_id}/next-action")
+async def get_next_action(relocation_id: UUID) -> dict:
+    """Recommend the next actionable task without changing plan state."""
+    from app.agent.next_action import recommend_next_action
+
+    with Session(engine) as session:
+        project = session.scalar(select(RelocationProject).where(
+            RelocationProject.id == relocation_id, RelocationProject.user_id == LOCAL_USER_ID,
+        ))
+        if project is None:
+            raise HTTPException(status_code=404, detail="Relocation not found.")
+        plan = _load_plan(session, project)
+
+    return await recommend_next_action(plan["tasks"])
+
+
 @router.patch("/tasks/{task_id}", response_model=PersistedTaskResponse)
 def update_task_status(task_id: UUID, payload: TaskStatusUpdate) -> PersistedTaskResponse:
     with Session(engine) as session:
