@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { applyReplan, createRelocation, getNextAction, getRelocation, listRelocations, previewReplan, updateTaskStatus, type NextActionResponse, type PlanPreview, type ReplanPreview, type RelocationIntake, type RelocationListItem, type ServiceCategory } from "@/lib/api";
+import { applyReplan, createRelocation, getNextAction, getRelocation, getTaskGuidance, listRelocations, previewReplan, updateTaskStatus, type NextActionResponse, type PlanPreview, type ReplanPreview, type RelocationIntake, type RelocationListItem, type ServiceCategory, type TaskGuidanceResponse } from "@/lib/api";
 
 const services: { value: ServiceCategory; label: string; icon: string }[] = [
   { value: "internet", label: "Internet connection", icon: "⌁" },
@@ -38,6 +38,9 @@ export default function HomePage() {
   const [nextAction, setNextAction] = useState<NextActionResponse | null>(null);
   const [nextActionLoading, setNextActionLoading] = useState(false);
   const [nextActionError, setNextActionError] = useState<string | null>(null);
+  const [taskGuidance, setTaskGuidance] = useState<Record<string, TaskGuidanceResponse>>({});
+  const [guidanceLoadingId, setGuidanceLoadingId] = useState<string | null>(null);
+  const [guidanceErrors, setGuidanceErrors] = useState<Record<string, string>>({});
   const [replanDate, setReplanDate] = useState("");
   const [replanPreview, setReplanPreview] = useState<ReplanPreview | null>(null);
   const [replanLoading, setReplanLoading] = useState(false);
@@ -83,6 +86,23 @@ export default function HomePage() {
     } catch (err) {
       setReplanError(err instanceof Error ? err.message : "Could not apply the revised plan.");
     } finally { setReplanLoading(false); }
+  }
+
+  async function loadTaskGuidance(taskId: string) {
+    if (!plan) return;
+    setGuidanceLoadingId(taskId);
+    setGuidanceErrors((current) => ({ ...current, [taskId]: "" }));
+    try {
+      const result = await getTaskGuidance(plan.relocation_id, taskId);
+      setTaskGuidance((current) => ({ ...current, [taskId]: result }));
+    } catch (err) {
+      setGuidanceErrors((current) => ({
+        ...current,
+        [taskId]: err instanceof Error ? err.message : "Could not prepare task guidance.",
+      }));
+    } finally {
+      setGuidanceLoadingId(null);
+    }
   }
 
   async function refreshNextAction(id: string) {
@@ -357,6 +377,23 @@ export default function HomePage() {
                     <h3>{task.title}</h3><p>{task.description}</p>
                     <div className="task-meta"><span>Target: {prettyDate(task.due_date)}</span><span>{task.estimated_duration_minutes} min</span>{task.dependencies.length > 0 && <span>Depends on: {task.dependencies.join(", ").replaceAll("_", " ")}</span>}</div>
                     <div className="rationale">Why this matters: {task.rationale}</div>
+                    <div className="task-guidance-actions">
+                      <button type="button" className="secondary-button" onClick={() => void loadTaskGuidance(task.id)} disabled={guidanceLoadingId === task.id}>
+                        {guidanceLoadingId === task.id ? "Preparing steps…" : taskGuidance[task.id] ? "Refresh task guidance" : "Help me complete this task →"}
+                      </button>
+                    </div>
+                    {guidanceErrors[task.id] && <div className="error-box" role="alert">{guidanceErrors[task.id]}</div>}
+                    {taskGuidance[task.id] && <section className="task-guidance" aria-live="polite">
+                      <div className="task-guidance-heading"><strong>Task coach</strong><span>{taskGuidance[task.id].mode}</span></div>
+                      <p>{taskGuidance[task.id].overview}</p>
+                      <h4>What to do</h4>
+                      <ol>{taskGuidance[task.id].action_steps.map((step, stepIndex) => <li key={stepIndex}>{step}</li>)}</ol>
+                      {taskGuidance[task.id].prepare_items.length > 0 && <><h4>Have these ready</h4><ul>{taskGuidance[task.id].prepare_items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}</ul></>}
+                      {taskGuidance[task.id].questions_to_ask.length > 0 && <><h4>Questions to ask</h4><ul>{taskGuidance[task.id].questions_to_ask.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}</ul></>}
+                      {taskGuidance[task.id].cautions.length > 0 && <div className="task-guidance-caution"><strong>Keep in mind</strong><ul>{taskGuidance[task.id].cautions.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}</ul></div>}
+                      {taskGuidance[task.id].blocked_by.length > 0 && <p className="task-guidance-blocked">Prerequisites still open: {taskGuidance[task.id].blocked_by.join("; ")}.</p>}
+                      <small>Guidance only. Verify current details with the relevant provider or official source. SettleIn has not contacted or booked anyone.</small>
+                    </section>}
                   </div>
                 </article>;
               })}
