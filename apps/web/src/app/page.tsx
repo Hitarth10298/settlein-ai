@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { createRelocation, getNextAction, getRelocation, listRelocations, updateTaskStatus, type NextActionResponse, type PlanPreview, type RelocationIntake, type RelocationListItem, type ServiceCategory } from "@/lib/api";
+import { applyReplan, createRelocation, getNextAction, getRelocation, listRelocations, previewReplan, updateTaskStatus, type NextActionResponse, type PlanPreview, type ReplanPreview, type RelocationIntake, type RelocationListItem, type ServiceCategory } from "@/lib/api";
 
 const services: { value: ServiceCategory; label: string; icon: string }[] = [
   { value: "internet", label: "Internet connection", icon: "⌁" },
@@ -37,7 +37,7 @@ export default function HomePage() {
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [nextAction, setNextAction] = useState<NextActionResponse | null>(null);
   const [nextActionLoading, setNextActionLoading] = useState(false);
-  const [nextActionError, setNextActionError] = useState<string | null>(null);
+  const [nextActionError, setNextActionError] = useState<string | null>(null);\n  const [replanDate, setReplanDate] = useState("");\n  const [replanPreview, setReplanPreview] = useState<ReplanPreview | null>(null);\n  const [replanLoading, setReplanLoading] = useState(false);\n  const [replanError, setReplanError] = useState<string | null>(null);
 
   async function refreshHistory() {
     setHistoryLoading(true);
@@ -49,6 +49,36 @@ export default function HomePage() {
     } finally {
       setHistoryLoading(false);
     }
+  }
+
+  async function requestReplanPreview() {
+    if (!plan || !replanDate) return;
+    setReplanLoading(true); setReplanError(null); setReplanPreview(null);
+    try {
+      setReplanPreview(await previewReplan(plan.relocation_id, {
+        move_date: replanDate, expected_plan_version: plan.plan_version,
+      }));
+    } catch (err) {
+      setReplanError(err instanceof Error ? err.message : "Could not prepare the revised plan.");
+    } finally { setReplanLoading(false); }
+  }
+
+  async function confirmReplan() {
+    if (!plan || !replanPreview) return;
+    setReplanLoading(true); setReplanError(null);
+    try {
+      const result = await applyReplan(plan.relocation_id, {
+        move_date: replanPreview.new_move_date,
+        expected_plan_version: replanPreview.current_plan_version,
+      });
+      setPlan(result.plan);
+      setCompleted(result.plan.tasks.filter((task) => task.status === "completed").map((task) => task.key));
+      setReplanPreview(null); setReplanDate("");
+      void refreshNextAction(result.plan.relocation_id);
+      void refreshHistory();
+    } catch (err) {
+      setReplanError(err instanceof Error ? err.message : "Could not apply the revised plan.");
+    } finally { setReplanLoading(false); }
   }
 
   async function refreshNextAction(id: string) {
@@ -277,6 +307,34 @@ export default function HomePage() {
             </div>
             <div className="meta-row"><span>⌖ {plan.destination}</span><span>Move-in {prettyDate(plan.move_date)}</span><span>{prettyDate(plan.planning_start_date)} — {prettyDate(plan.planning_end_date)}</span><span className={plan.llm_enhanced ? "ai-pill live" : "ai-pill"}>{plan.llm_enhanced ? "AI-assisted selection" : "Curated planning mode"}</span></div>
             <div className="progress-card"><div><strong>Your plan progress</strong><span>{completed.length} of {plan.tasks.length} tasks completed</span></div><div className="progress-track"><span style={{ width: `${progress}%` }} /></div></div>
+            <section className="replan-card">
+              <div className="eyebrow"><span /> SMART REPLANNING</div>
+              <h3>Has your move-in date changed?</h3>
+              <p>Set a new date to preview revised deadlines and task changes. Your completed work stays recorded.</p>
+              <div className="replan-controls">
+                <label>New move-in date<input type="date" min={new Date().toISOString().slice(0, 10)} value={replanDate} onChange={(event) => { setReplanDate(event.target.value); setReplanPreview(null); }} /></label>
+                <button type="button" className="secondary-button" onClick={() => void requestReplanPreview()} disabled={!replanDate || replanLoading || replanDate === plan.move_date}>
+                  {replanLoading ? "Preparing…" : "Preview changes"}
+                </button>
+              </div>
+              {replanError && <div className="error-box" role="alert">{replanError}</div>}
+              {replanPreview && <div className="replan-preview">
+                <strong>Review proposed changes</strong>
+                <p>Move date: {prettyDate(replanPreview.old_move_date)} → {prettyDate(replanPreview.new_move_date)}</p>
+                <ul>
+                  <li>{replanPreview.changes.rescheduled_tasks.length} task deadlines rescheduled</li>
+                  <li>{replanPreview.changes.preserved_progress.length} task statuses preserved</li>
+                  <li>{replanPreview.changes.completed_tasks_retained.length} completed tasks retained even if no longer in the template</li>
+                  <li>{replanPreview.changes.new_tasks.length} new tasks · {replanPreview.changes.removed_tasks.length} unfinished tasks removed</li>
+                </ul>
+                {replanPreview.changes.rescheduled_tasks.length > 0 && <details><summary>See deadline changes</summary>{replanPreview.changes.rescheduled_tasks.map((item) => <p key={item.task_key}>{item.task_key.replaceAll("_", " ")}: {prettyDate(item.old_due_date)} → {prettyDate(item.new_due_date)}</p>)}</details>}
+                <div className="replan-actions">
+                  <button type="button" className="primary-button" onClick={() => void confirmReplan()} disabled={replanLoading}>Confirm and apply revised plan →</button>
+                  <button type="button" className="secondary-button" onClick={() => setReplanPreview(null)} disabled={replanLoading}>Cancel</button>
+                </div>
+              </div>}
+              <small>Nothing changes until you confirm. Completed tasks are preserved; matching in-progress tasks retain their status.</small>
+            </section>
             <section className="next-action-card" aria-live="polite">
               <div className="next-action-top"><span className="next-action-icon">✳</span><div><div className="eyebrow"><span /> YOUR NEXT BEST ACTION</div><h3>{nextActionLoading ? "Reviewing your relocation…" : nextAction?.recommended_task?.title ?? "You're all caught up"}</h3></div></div>
               {nextActionError ? <div className="error-box" role="alert">{nextActionError}</div> :
