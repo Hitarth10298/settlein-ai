@@ -56,7 +56,9 @@ export default function HomePage() {
       setPlan(savedPlan);
       setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));
       window.localStorage.setItem("settlein:last-relocation-id", id);
-      document.getElementById("planner")?.scrollIntoView({ behavior: "smooth" });
+      window.setTimeout(() => {
+        document.getElementById("plan-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 0);
     } catch (err) {
       setHistoryError(err instanceof Error ? err.message : "Could not open this plan.");
     } finally {
@@ -249,9 +251,9 @@ export default function HomePage() {
         </section>
 
         {plan && (
-          <section className="results" aria-live="polite">
+          <section className="results" id="plan-results" aria-live="polite">
             <div className="results-heading">
-              <div><div className="eyebrow"><span /> YOUR FIRST DRAFT IS READY</div><h2>{plan.plan_title}</h2><p>{plan.summary}</p></div>
+              <div><div className="eyebrow"><span /> YOUR RELOCATION PLAN</div><h2>{plan.plan_title}</h2><p>{plan.summary}</p></div>
               <span className="agent-badge"><i /> Agent workflow complete</span>
             </div>
             <div className="meta-row"><span>⌖ {plan.destination}</span><span>Move-in {prettyDate(plan.move_date)}</span><span>{prettyDate(plan.planning_start_date)} — {prettyDate(plan.planning_end_date)}</span><span className={plan.llm_enhanced ? "ai-pill live" : "ai-pill"}>{plan.llm_enhanced ? "AI-assisted selection" : "Curated planning mode"}</span></div>
