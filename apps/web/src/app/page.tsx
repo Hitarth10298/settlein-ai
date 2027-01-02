@@ -65,6 +65,10 @@ export default function HomePage() {
   }
 
   useEffect(() => {
+    listRelocations()
+      .then(setHistory)
+      .catch((err) => setHistoryError(err instanceof Error ? err.message : "Could not load saved plans."))
+      .finally(() => setHistoryLoading(false));
     const savedId = window.localStorage.getItem("settlein:last-relocation-id");
     if (!savedId) { setRestoring(false); return; }
     getRelocation(savedId)
