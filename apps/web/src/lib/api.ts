@@ -73,6 +73,19 @@ export type ReplanPreview = {
   };
   requires_confirmation: boolean;
 };
+export type TaskGuidanceResponse = {
+  relocation_id: string;
+  task_id: string;
+  task_title: string;
+  blocked_by: string[];
+  overview: string;
+  action_steps: string[];
+  prepare_items: string[];
+  questions_to_ask: string[];
+  cautions: string[];
+  mode: string;
+};
+
 export type NextActionResponse = {
   recommended_task: PlannedTask | null;
   explanation: string;
@@ -128,6 +141,17 @@ export async function getNextAction(relocationId: string): Promise<NextActionRes
   const response = await fetch(`${API_BASE}/api/v1/relocations/${relocationId}/next-action`);
   if (!response.ok) throw await parseError(response);
   return await response.json() as NextActionResponse;
+}
+
+export async function getTaskGuidance(
+  relocationId: string,
+  taskId: string,
+): Promise<TaskGuidanceResponse> {
+  const response = await fetch(
+    `${API_BASE}/api/v1/relocations/${relocationId}/tasks/${taskId}/guidance`,
+  );
+  if (!response.ok) throw await parseError(response);
+  return await response.json() as TaskGuidanceResponse;
 }
 
 export async function previewReplan(id: string, request: ReplanRequest): Promise<ReplanPreview> {
