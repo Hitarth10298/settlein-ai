@@ -112,7 +112,8 @@ export default function HomePage() {
       const savedPlan = await createRelocation(payload);
       setPlan(savedPlan);
       setCompleted(savedPlan.tasks.filter((task) => task.status === "completed").map((task) => task.key));
-      window.localStorage.setItem("settlein:last-relocation-id", savedPlan.relocation_id);\n      void refreshHistory();
+      window.localStorage.setItem("settlein:last-relocation-id", savedPlan.relocation_id);
+      void refreshHistory();
     } catch (err) {
       setError(err instanceof Error ? err.message : "We couldn't create your plan. Please try again.");
     } finally {
@@ -136,6 +137,7 @@ export default function HomePage() {
       setCompleted((current) => nextStatus === "completed"
         ? [...current.filter((item) => item !== key), key]
         : current.filter((item) => item !== key));
+      void refreshHistory();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Task update failed. Please try again.");
     }
