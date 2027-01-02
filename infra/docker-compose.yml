@@ -23,7 +23,7 @@ services:
       - ../.env
     environment:
       APP_ENV: development
-      WEB_ORIGIN: http://localhost:3000
+      WEB_ORIGIN: http://localhost:3001
       DATABASE_URL: postgresql+psycopg://settlein:settlein_dev_only@db:5432/settlein
     ports:
       - "8001:8000"
