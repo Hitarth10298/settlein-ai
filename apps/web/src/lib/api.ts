@@ -46,6 +46,18 @@ export type PlanPreview = {
   warnings: string[];
 };
 
+export type RelocationListItem = {
+  relocation_id: string;
+  plan_title: string;
+  destination: string;
+  move_date: string;
+  status: "not_started" | "in_progress" | "completed";
+  plan_version: number;
+  created_at: string;
+};
+
+export type RelocationListResponse = { items: RelocationListItem[] };
+
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8001";
 
 async function parseError(response: Response): Promise<Error> {
@@ -61,6 +73,13 @@ export async function createRelocation(relocation: RelocationIntake): Promise<Pl
   });
   if (!response.ok) throw await parseError(response);
   return await response.json() as PlanPreview;
+}
+
+export async function listRelocations(): Promise<RelocationListItem[]> {
+  const response = await fetch(`${API_BASE}/api/v1/relocations`);
+  if (!response.ok) throw await parseError(response);
+  const payload = await response.json() as RelocationListResponse;
+  return payload.items;
 }
 
 export async function getRelocation(id: string): Promise<PlanPreview> {
