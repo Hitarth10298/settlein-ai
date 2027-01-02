@@ -13,3 +13,4 @@ class RelocationPlanState(TypedDict, total=False):
     warnings: list[str]
     agent_trace: list[dict[str, str]]
     llm_enhanced: bool
+    allow_llm: bool
