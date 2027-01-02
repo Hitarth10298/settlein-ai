@@ -37,7 +37,11 @@ export default function HomePage() {
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [nextAction, setNextAction] = useState<NextActionResponse | null>(null);
   const [nextActionLoading, setNextActionLoading] = useState(false);
-  const [nextActionError, setNextActionError] = useState<string | null>(null);\n  const [replanDate, setReplanDate] = useState("");\n  const [replanPreview, setReplanPreview] = useState<ReplanPreview | null>(null);\n  const [replanLoading, setReplanLoading] = useState(false);\n  const [replanError, setReplanError] = useState<string | null>(null);
+  const [nextActionError, setNextActionError] = useState<string | null>(null);
+  const [replanDate, setReplanDate] = useState("");
+  const [replanPreview, setReplanPreview] = useState<ReplanPreview | null>(null);
+  const [replanLoading, setReplanLoading] = useState(false);
+  const [replanError, setReplanError] = useState<string | null>(null);
 
   async function refreshHistory() {
     setHistoryLoading(true);
